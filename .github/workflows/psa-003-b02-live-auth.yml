@@ -1,0 +1,91 @@
+name: psa-003-b02-live-auth
+
+# Manual-only, repository-owned validation of the real Posture-Cybersecurity
+# GitHub App authentication flow. This workflow is intentionally separate from
+# normal CI and never runs untrusted pull-request code in a privileged context.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: psa-003-b02-live-auth
+  cancel-in-progress: false
+
+jobs:
+  validate-app-authentication:
+    name: Validate live GitHub App authentication
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      # Non-secret, immutable target commit whose GitHub author login is linked
+      # to an organization member. The App token is never exposed as an output.
+      TARGET_COMMIT: cf608d3a1d579e5308b657a729c5dd40ba6797a2
+    steps:
+      - name: Check out trusted Commit Trust source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Run Commit Trust with live GitHub App credentials
+        id: commit_trust
+        uses: ./
+        with:
+          policy-file: security/psa-003-b02-policy.yml
+          policy-source: file
+          enforcement: 'true'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          github-app-id: ${{ secrets.COMMIT_TRUST_APP_ID }}
+          github-app-installation-id: ${{ secrets.COMMIT_TRUST_INSTALLATION_ID }}
+          github-app-private-key: ${{ secrets.COMMIT_TRUST_APP_PRIVATE_KEY }}
+          commit-shas: ${{ env.TARGET_COMMIT }}
+          engines: identity,membership
+          max-api-requests: '50'
+          api-timeout: '30000'
+          retries: '0'
+          report-path: _commit-trust/psa-003-b02
+          debug: 'true'
+
+      - name: Validate sanitized authentication evidence
+        if: always()
+        env:
+          REPORT_PATH: ${{ steps.commit_trust.outputs.report-path }}
+          RESULT: ${{ steps.commit_trust.outputs.result }}
+          VERIFIED: ${{ steps.commit_trust.outputs.verified }}
+        run: |
+          set -eu
+          test -n "$REPORT_PATH"
+          test -f "$REPORT_PATH"
+          test "$RESULT" = "passed"
+          test "$VERIFIED" = "true"
+          jq -e '
+            .summary.result == "passed"
+            and (.errors | length == 0)
+            and (.commits | length == 1)
+            and ([.commits[].checks[]
+                  | select(.engine == "membership"
+                           and .status == "passed"
+                           and .code == "MEMBERSHIP_VERIFIED")] | length == 1)
+          ' "$REPORT_PATH" >/dev/null
+          jq -c '
+            {
+              result: .summary.result,
+              enforcement: .enforcement,
+              engines: .engines,
+              membership: [.commits[].checks[]
+                          | select(.engine == "membership")
+                          | {
+                              id, status, code,
+                              detail: {
+                                organization: .detail.organization,
+                                login: .detail.login,
+                                state: .detail.state,
+                                role: .detail.role
+                              }
+                            }],
+              errors: .errors
+            }
+          ' "$REPORT_PATH"
