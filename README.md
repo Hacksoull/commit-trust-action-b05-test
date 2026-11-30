@@ -79,7 +79,8 @@ See [`action.yml`](action.yml) for descriptions and outputs.
 - GitHub's `verified` flag is not accepted on its own. The reason must agree, the signature envelope must be present, and the signature type must be accepted by policy.
 - Missing credentials, API failures, DNS timeouts and unknown signature types fail closed by default. They are never reported as success.
 - A DNS TXT challenge is public proof of control at lookup time. It is not a secret and does not prove employment or permanent ownership.
-- Membership checks use a GitHub App owned by the customer. The App private key is never logged.
+- Membership checks use a GitHub App owned by the customer. Pass `github-app-private-key` only through `${{ secrets.* }}`. GitHub prints the Action input block before the Action process starts, so a literal or generated input can appear in the runner log even though the Action later registers it with its redactor.
+- A policy that requires organisation membership must evaluate at least one identity role. The policy validator rejects a configuration where membership is required but no author, committer or signer is checked, and a run with no linked account to check fails closed as `membership_unavailable`.
 - Policy YAML is parsed with duplicate-key rejection, merge keys disabled, bounded aliases, bounded nesting and bounded error output. YAML parser debug environment variables are removed before parsing.
 - Paths and report writes reject links and traversal outside the workspace.
 - Workflow command data is escaped before logging.
