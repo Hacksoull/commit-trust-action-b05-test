@@ -1,0 +1,15 @@
+{
+  "format": 1,
+  "nodeRuntime": "node24",
+  "sourceHash": "5bc1c831b389e11eaf34f8d14ed2139674fba881a808e3141e4370a885fb2443",
+  "files": {
+    "cli.js": {
+      "sha256": "3fd0c9d74a3e8c487404fedf261c8ccce52d905ff3d5575488fc43269131d2b9",
+      "size": 575577
+    },
+    "index.js": {
+      "sha256": "d6512b53a8fc0aa3e67215f36167e66a43f5fe72a50c84f0534a522ff7d49c88",
+      "size": 671996
+    }
+  }
+}

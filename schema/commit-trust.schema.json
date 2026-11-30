@@ -1,0 +1,306 @@
+{
+  "$schema": "http://json-schema.org/draft-07/schema#",
+  "$id": "https://raw.githubusercontent.com/POSTURE-Technology/commit-trust-action/v0.1.0/schema/commit-trust.schema.json",
+  "title": "Commit Trust policy",
+  "description": "Version 1 policy for the Commit Trust GitHub Action. Every object rejects unknown properties so that a misspelled security control cannot be silently ignored.",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["version"],
+  "properties": {
+    "version": { "const": 1, "description": "Policy schema version. Only 1 is supported." },
+    "$schema": { "type": "string" },
+    "policy": { "$ref": "#/definitions/policy" },
+    "signatures": { "$ref": "#/definitions/signatures" },
+    "identity": { "$ref": "#/definitions/identity" },
+    "domain_verification": { "$ref": "#/definitions/domainVerification" },
+    "github_membership": { "$ref": "#/definitions/githubMembership" },
+    "exceptions": { "$ref": "#/definitions/exceptions" },
+    "pull_requests": { "$ref": "#/definitions/pullRequests" },
+    "failure_policy": { "$ref": "#/definitions/failurePolicy" },
+    "limits": { "$ref": "#/definitions/limits" },
+    "reporting": { "$ref": "#/definitions/reporting" }
+  },
+  "definitions": {
+    "policy": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Action-wide behaviour.",
+      "properties": {
+        "enforcement": {
+          "enum": ["audit", "enforce"],
+          "default": "audit",
+          "description": "audit reports violations but succeeds; enforce fails the job when a required check fails."
+        }
+      }
+    },
+    "signatures": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "required": { "type": "boolean", "default": true, "description": "Every evaluated commit must have a valid signature." },
+        "require_github_verified": {
+          "const": true,
+          "default": true,
+          "description": "Require verification.verified from GitHub. Must remain true: Commit Trust does not perform its own cryptographic verification."
+        },
+        "accepted_types": {
+          "type": "array",
+          "items": { "enum": ["ssh", "gpg", "smime"] },
+          "uniqueItems": true,
+          "default": ["ssh", "gpg", "smime"],
+          "description": "Signature types accepted. Type is derived from the signature envelope returned by GitHub."
+        },
+        "require_known_type": {
+          "type": "boolean",
+          "default": false,
+          "description": "Fail when the signature type cannot be derived from the GitHub response."
+        }
+      }
+    },
+    "identity": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "require_verified_github_identity": {
+          "type": "boolean",
+          "default": true,
+          "description": "Require the checked role to be linked by GitHub to an account (GitHub only links commits to accounts whose email it has verified, or a GitHub noreply address)."
+        },
+        "require_github_account": {
+          "type": "boolean",
+          "default": false,
+          "description": "Require a resolvable GitHub account for the checked role."
+        },
+        "verify_author": { "type": "boolean", "default": true },
+        "verify_committer": { "type": "boolean", "default": true },
+        "verify_signer": { "type": "boolean", "default": true },
+        "allowed_domains": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/domainName" },
+          "uniqueItems": true,
+          "default": [],
+          "description": "Email domains accepted for identity checks. Domain verification, when required, is enforced separately."
+        },
+        "allowed_emails": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/email" },
+          "uniqueItems": true,
+          "default": [],
+          "description": "Exact email addresses accepted in addition to allowed_domains."
+        },
+        "allowed_github_users": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/githubLogin" },
+          "uniqueItems": true,
+          "default": []
+        }
+      }
+    },
+    "domainVerification": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "required": {
+          "type": "boolean",
+          "default": false,
+          "description": "Require DNS proof of control for every allowed domain used by an evaluated identity."
+        },
+        "method": { "const": "dns_txt", "default": "dns_txt" },
+        "challenge": {
+          "type": "object",
+          "additionalProperties": false,
+          "properties": {
+            "record_prefix": {
+              "type": "string",
+              "pattern": "^[a-z0-9_](?:[a-z0-9_-]{0,61}[a-z0-9_])?$",
+              "default": "_commit-trust"
+            },
+            "value_prefix": {
+              "type": "string",
+              "pattern": "^[a-z0-9][a-z0-9._-]{0,63}$",
+              "default": "commit-trust-verification"
+            },
+            "expected_values_source": {
+              "const": "protected_policy",
+              "default": "protected_policy",
+              "description": "Challenges are read only from this policy file. A pull request cannot supply its own challenge."
+            }
+          }
+        },
+        "challenges": {
+          "type": "object",
+          "propertyNames": { "$ref": "#/definitions/domainName" },
+          "additionalProperties": { "$ref": "#/definitions/challengeToken" },
+          "default": {},
+          "description": "Map of domain to challenge token, generated by `commit-trust domain setup`. Commit this into the protected policy file."
+        },
+        "required_domains": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/domainName" },
+          "uniqueItems": true,
+          "default": [],
+          "description": "Domains verified even when no evaluated email uses them."
+        },
+        "allow_subdomains": {
+          "type": "boolean",
+          "default": false,
+          "description": "When true, mail from any subdomain of an allowed domain is accepted and requires control of the exact subdomain. When false, only the exact domain matches; lookalikes such as acme.com.attacker.example never match."
+        }
+      }
+    },
+    "githubMembership": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "required": {
+          "type": "boolean",
+          "default": false,
+          "description": "Require the relevant GitHub account to be an active member of the configured organisation."
+        },
+        "organization": {
+          "type": ["string", "null"],
+          "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,38})$",
+          "default": null,
+          "description": "GitHub organisation login. Never hardcoded by the Action."
+        },
+        "teams": {
+          "type": "array",
+          "items": {
+            "type": "string",
+            "pattern": "^[a-z0-9][a-z0-9-]{0,99}$"
+          },
+          "uniqueItems": true,
+          "default": [],
+          "description": "Team slugs. When non-empty the account must be an active member of every listed team."
+        },
+        "require_active_state": {
+          "type": "boolean",
+          "default": true,
+          "description": "Require an active membership. Pending invitations never count as active."
+        }
+      }
+    },
+    "exceptions": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Narrow, auditable exceptions. An exception never bypasses signature verification, domain verification or unrelated checks.",
+      "properties": {
+        "allowed_bots": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/botException" },
+          "default": []
+        },
+        "allowed_emails": {
+          "type": "array",
+          "items": { "$ref": "#/definitions/emailException" },
+          "default": []
+        }
+      }
+    },
+    "pullRequests": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "verify_all_commits": {
+          "const": true,
+          "default": true,
+          "description": "Must be true. Commit Trust refuses to verify only a pull request head commit."
+        },
+        "include_merge_commits": {
+          "type": "boolean",
+          "default": false,
+          "description": "Include commits with more than one parent. The GitHub synthetic pull-request merge commit is never evaluated."
+        }
+      }
+    },
+    "failurePolicy": {
+      "type": "object",
+      "additionalProperties": false,
+      "description": "Per-failure behaviour. fail marks the check failed; warn reports it but does not fail; ignore drops it from the result (still logged in debug mode).",
+      "properties": {
+        "unsigned_commit": { "$ref": "#/definitions/failureAction" },
+        "invalid_signature": { "$ref": "#/definitions/failureAction" },
+        "unverified_email": { "$ref": "#/definitions/failureAction" },
+        "unapproved_domain": { "$ref": "#/definitions/failureAction" },
+        "unverified_domain": { "$ref": "#/definitions/failureAction" },
+        "non_member": { "$ref": "#/definitions/failureAction" },
+        "membership_unavailable": { "$ref": "#/definitions/failureAction" },
+        "verification_unavailable": { "$ref": "#/definitions/failureAction" }
+      }
+    },
+    "limits": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "max_commits": { "type": "integer", "minimum": 1, "maximum": 1000, "default": 100 },
+        "max_api_requests": { "type": "integer", "minimum": 10, "maximum": 5000, "default": 300 },
+        "api_timeout_ms": { "type": "integer", "minimum": 1000, "maximum": 120000, "default": 10000 },
+        "dns_timeout_ms": { "type": "integer", "minimum": 500, "maximum": 60000, "default": 5000 },
+        "retries": { "type": "integer", "minimum": 0, "maximum": 5, "default": 2 },
+        "concurrency": { "type": "integer", "minimum": 1, "maximum": 8, "default": 4 }
+      }
+    },
+    "reporting": {
+      "type": "object",
+      "additionalProperties": false,
+      "properties": {
+        "redact_emails": {
+          "type": "boolean",
+          "default": false,
+          "description": "Replace the local part of every reported email address with *** so logs can be shared more widely."
+        }
+      }
+    },
+    "failureAction": { "enum": ["fail", "warn", "ignore"] },
+    "domainName": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 254,
+      "pattern": "^(?=.{3,254}$)(?:[A-Za-z0-9](?:[A-Za-z0-9-]{0,61}[A-Za-z0-9])?\\.)+[A-Za-z]{2,63}\\.?$"
+    },
+    "email": {
+      "type": "string",
+      "minLength": 3,
+      "maxLength": 254,
+      "pattern": "^[^\\s@]+@[^\\s@]+\\.[^\\s@]+$"
+    },
+    "githubLogin": {
+      "type": "string",
+      "minLength": 1,
+      "maxLength": 39,
+      "pattern": "^[A-Za-z0-9](?:[A-Za-z0-9-]{0,37}[A-Za-z0-9])?$"
+    },
+    "challengeToken": {
+      "type": "string",
+      "pattern": "^(?:[A-Za-z0-9_-]{32,128}|commit-trust-verification=[A-Za-z0-9_-]{32,128})$"
+    },
+    "botException": {
+      "oneOf": [
+        { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,37}[A-Za-z0-9]\\[bot\\]$" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["login", "reason"],
+          "properties": {
+            "login": { "type": "string", "pattern": "^[A-Za-z0-9][A-Za-z0-9-]{0,37}[A-Za-z0-9]\\[bot\\]$" },
+            "reason": { "type": "string", "minLength": 1, "maxLength": 500 }
+          }
+        }
+      ]
+    },
+    "emailException": {
+      "oneOf": [
+        { "$ref": "#/definitions/email" },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["email", "reason"],
+          "properties": {
+            "email": { "$ref": "#/definitions/email" },
+            "reason": { "type": "string", "minLength": 1, "maxLength": 500 }
+          }
+        }
+      ]
+    }
+  }
+}

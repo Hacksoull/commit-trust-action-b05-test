@@ -1,0 +1,10 @@
+node_modules/
+coverage/
+*.log
+.DS_Store
+.idea/
+.vscode/
+*.pem
+*.key
+!tests/fixtures/*.pem
+test-repos/

@@ -1,0 +1,96 @@
+name: 'Commit Trust'
+description: 'Verify commit signatures, contributor identity, domain control and GitHub organisation membership with an audit-enforceable policy.'
+author: 'POSTURE Technology'
+branding:
+  icon: 'shield'
+  color: 'green'
+inputs:
+  policy-file:
+    description: 'Path to the policy file inside the selected policy source. Pull requests default to policy-source=base-ref, which reads this path from the trusted base branch.'
+    required: false
+    default: '.github/commit-trust.yml'
+  policy-source:
+    description: 'Trusted source of the policy: base-ref (default, PR base branch), file (working tree), ref:<ref>, or repo:<owner>/<repo>@<ref>.'
+    required: false
+    default: 'base-ref'
+  enforcement:
+    description: 'Set to true for ENFORCE mode. Defaults to the policy enforcement value (audit).'
+    required: false
+  github-token:
+    description: 'GitHub token for commit and policy API reads. Prefer secrets.GITHUB_TOKEN.'
+    required: false
+  github-app-id:
+    description: 'Customer-owned GitHub App ID for organisation membership checks (secret).'
+    required: false
+  github-app-installation-id:
+    description: 'Customer-owned GitHub App installation ID for organisation membership checks (secret).'
+    required: false
+  github-app-private-key:
+    description: 'Customer-owned GitHub App PEM private key for organisation membership checks (secret). Never log this input.'
+    required: false
+  commit-shas:
+    description: 'Optional comma-separated, full 40/64-hex commit SHAs to verify instead of event-derived discovery.'
+    required: false
+  engines:
+    description: 'Comma-separated engines to execute: signature,identity,domain,membership. Default: all. Non-selected engines are reported as delegated.'
+    required: false
+    default: 'all'
+  max-commits:
+    description: 'Maximum number of distinct commits evaluated per run. Exceeding it is a hard error. Falls back to limits.max_commits.'
+    required: false
+  max-api-requests:
+    description: 'Maximum number of GitHub API requests per run. Falls back to limits.max_api_requests.'
+    required: false
+  api-timeout:
+    description: 'Per-request GitHub API timeout in milliseconds. Falls back to limits.api_timeout_ms.'
+    required: false
+  dns-timeout:
+    description: 'Per-lookup DNS timeout in milliseconds. Falls back to limits.dns_timeout_ms.'
+    required: false
+  overall-timeout:
+    description: 'Overall processing timeout in milliseconds.'
+    required: false
+    default: '300000'
+  retries:
+    description: 'Maximum retries for retriable API failures. Falls back to limits.retries.'
+    required: false
+  report-format:
+    description: 'Report format: json (default) or sarif.'
+    required: false
+    default: 'json'
+  report-path:
+    description: 'Directory for the machine-readable report. Default: _commit-trust.'
+    required: false
+    default: '_commit-trust'
+  post-status:
+    description: 'Set to true to post a commit status using the GitHub token (requires statuses:write).'
+    required: false
+    default: 'false'
+  status-context:
+    description: 'Commit status context used with post-status.'
+    required: false
+    default: 'commit-trust'
+  debug:
+    description: 'Set to true for verbose, redacted diagnostic logging.'
+    required: false
+    default: 'false'
+outputs:
+  result:
+    description: 'passed, failed, partial, or error.'
+  verified:
+    description: 'true when the Action completed successfully and no required selected check failed.'
+  failed:
+    description: 'true when a required selected check failed or the run errored.'
+  total-commits:
+    description: 'Number of distinct commits evaluated.'
+  verified-commits:
+    description: 'Number of commits with no failed required selected checks.'
+  failed-commits:
+    description: 'Number of commits with at least one failed required selected check.'
+  skipped-checks:
+    description: 'Number of checks skipped or delegated.'
+  report-path:
+    description: 'Path to the machine-readable report file.'
+runs:
+  using: 'node24'
+  main: 'dist/index.js'

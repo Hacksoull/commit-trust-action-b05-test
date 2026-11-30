@@ -1,0 +1,36 @@
+{
+  "name": "commit-trust",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Universal GitHub commit trust and identity verification Action",
+  "license": "Apache-2.0",
+  "engines": {
+    "node": ">=24"
+  },
+  "scripts": {
+    "clean": "node -e \"require('node:fs').rmSync('dist',{recursive:true,force:true})\"",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint . --max-warnings 0",
+    "test": "node --import tsx --test tests/**/*.test.ts",
+    "test:unit": "node --import tsx --test tests/unit/*.test.ts",
+    "test:security": "node --import tsx --test tests/security/*.test.ts",
+    "test:cli": "node --import tsx --test tests/cli/*.test.ts",
+    "build": "npm run typecheck && node scripts/build.mjs && node scripts/verify-bundle.mjs",
+    "validate:examples": "node --import tsx scripts/validate-examples.ts",
+    "audit:runtime": "npm audit --omit=dev --audit-level=moderate",
+    "check": "npm run typecheck && npm run lint && npm test && npm run validate:examples && npm run build && npm run audit:runtime"
+  },
+  "dependencies": {
+    "ajv": "8.20.0",
+    "yaml": "2.9.1"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.39.1",
+    "@types/node": "22.19.1",
+    "esbuild": "0.25.12",
+    "eslint": "9.39.1",
+    "tsx": "4.20.6",
+    "typescript": "5.9.3",
+    "typescript-eslint": "8.74.0"
+  }
+}

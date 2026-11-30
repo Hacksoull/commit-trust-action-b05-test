@@ -1,0 +1,27 @@
+version: 1
+policy:
+  enforcement: enforce
+identity:
+  verify_author: true
+  verify_committer: true
+  verify_signer: true
+  allowed_domains:
+    - acme.example
+  allowed_emails:
+    - alice@acme.example
+domain_verification:
+  required: true
+  allow_subdomains: false
+  challenges:
+    acme.example: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+github_membership:
+  required: true
+  organization: acme
+  teams:
+    - engineering
+exceptions:
+  allowed_bots:
+    - dependabot[bot]
+limits:
+  max_commits: 100
+  max_api_requests: 200
