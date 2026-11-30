@@ -89,13 +89,13 @@ Final org CI run:
 - Bundle drift: no diff
 - Runtime audit: 0 vulnerabilities
 
-The initial baseline CI run was also successful: `https://github.com/Posture-Cybersecurity/commit-trust-action/actions/runs/46523969406` (131 tests before the membership fix).
+The initial baseline CI run was also successful: `https://github.com/Posture-Cybersecurity/commit-trust-action/actions/runs/46523969406` (131 tests before the membership fix). The report commit CI run was successful as well: `https://github.com/Posture-Cybersecurity/commit-trust-action/actions/runs/46527869828`.
 
 ---
 
 ## 2. GitHub-hosted Action validation
 
-The runtime matrix ran in the org repository on temporary branches, using the locally committed Action via `uses: ./`. Both branches were pushed as `emanet1`. The branches are temporary and must be deleted after evidence capture.
+The runtime matrix ran in the org repository on temporary branches, using the locally committed Action via `uses: ./`. Both branches were pushed as `emanet1`. The branches were deleted after evidence capture; the run links and artifacts remain as evidence.
 
 | Branch | Head SHA | Purpose |
 |---|---|---|
@@ -238,7 +238,7 @@ Consumer repositories without code scanning enabled will not ingest SARIF. This 
 4. **Fork pull-request security was not executed on GitHub.** No second account/fork was available. The unit harness covers the policy-integrity scenario, but this is not live evidence.
 5. **PR base-ref policy loading was not executed on GitHub.** Only unit-level evidence exists.
 6. **Rate limiting, API outage and unexpected API responses were unit-tested only.** No live GitHub API fault injection was performed.
-7. **The temporary org validation branches still need deletion.** Code-scanning analyses may remain after branch deletion and may require org-admin cleanup.
+7. **The temporary org validation branches were deleted after evidence capture.** Code-scanning analyses associated with those branches may remain and may require org-admin cleanup.
 8. **The private disposable harness repository under `Hacksoull` remains.** The current token lacks `delete_repo`; it should be deleted by an account with that scope.
 9. **No release tag exists.** Per PSA-002, no tag was created.
 
