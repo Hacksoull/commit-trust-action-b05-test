@@ -15792,6 +15792,9 @@ function assertSemantics(policy) {
   if (policy.githubMembership.required && !policy.githubMembership.requireActiveState) {
     problems.push("github_membership.require_active_state must remain true when membership is required");
   }
+  if (policy.githubMembership.required && !policy.identity.verifyAuthor && !policy.identity.verifyCommitter && !policy.identity.verifySigner) {
+    problems.push("github_membership.required is true but no identity role is evaluated; membership would not be asserted");
+  }
   const ignored = (key) => policy.failurePolicy[key] === "ignore";
   if (policy.signatures.required && (ignored("unsigned_commit") || ignored("invalid_signature") || ignored("unverified_email"))) {
     problems.push('signature failure actions cannot be "ignore" when signatures.required is true');
@@ -17034,9 +17037,10 @@ async function evaluateCommit(options) {
           id: "membership.applicable",
           engine: "membership",
           subject,
-          status: "skipped",
+          status: "unavailable",
           code: "NO_ACCOUNT_TO_CHECK",
-          message: "No GitHub account was linked to the checked roles; membership cannot be asserted (identity checks report this separately)."
+          failureKey: "membership_unavailable",
+          message: "No GitHub account was linked to the checked roles; membership cannot be asserted."
         });
       }
       for (const login of logins) {

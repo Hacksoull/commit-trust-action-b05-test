@@ -43,6 +43,16 @@ describe('policy validation', () => {
     expectConfigError(rawPolicy({ failure_policy: { membership_unavailable: 'ignore' } }), /cannot be "ignore"/);
   });
 
+  it('rejects required membership when no identity role is evaluated', () => {
+    expectConfigError(
+      rawPolicy({
+        github_membership: { required: true, organization: 'acme' },
+        identity: { verify_author: false, verify_committer: false, verify_signer: false },
+      }),
+      /no identity role is evaluated/,
+    );
+  });
+
   it('requires a challenge for every required_domain', () => {
     expectConfigError(
       rawPolicy({

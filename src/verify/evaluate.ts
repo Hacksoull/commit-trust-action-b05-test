@@ -221,9 +221,10 @@ export async function evaluateCommit(options: EvaluateCommitOptions): Promise<Co
           id: 'membership.applicable',
           engine: 'membership',
           subject,
-          status: 'skipped',
+          status: 'unavailable',
           code: 'NO_ACCOUNT_TO_CHECK',
-          message: 'No GitHub account was linked to the checked roles; membership cannot be asserted (identity checks report this separately).',
+          failureKey: 'membership_unavailable',
+          message: 'No GitHub account was linked to the checked roles; membership cannot be asserted.',
         });
       }
 

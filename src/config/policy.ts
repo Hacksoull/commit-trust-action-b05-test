@@ -280,6 +280,15 @@ function assertSemantics(policy: CommitTrustPolicy): void {
     problems.push('github_membership.require_active_state must remain true when membership is required');
   }
 
+  if (
+    policy.githubMembership.required &&
+    !policy.identity.verifyAuthor &&
+    !policy.identity.verifyCommitter &&
+    !policy.identity.verifySigner
+  ) {
+    problems.push('github_membership.required is true but no identity role is evaluated; membership would not be asserted');
+  }
+
   const ignored = (key: string): boolean => policy.failurePolicy[key] === 'ignore';
   if (policy.signatures.required && (ignored('unsigned_commit') || ignored('invalid_signature') || ignored('unverified_email'))) {
     problems.push('signature failure actions cannot be "ignore" when signatures.required is true');
