@@ -1,0 +1,62 @@
+name: psa-003-b05-fork-action
+
+# Dedicated unprivileged fork-PR validation using the real pinned Commit Trust Action.
+# No GitHub App credentials are passed to fork-triggered code.
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: psa-003-b05-fork-action-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  validate-fork-commit:
+    name: Validate fork commit with Commit Trust
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    steps:
+      - name: Run Commit Trust on the pull request
+        id: commit_trust
+        continue-on-error: true
+        uses: Posture-Cybersecurity/commit-trust-action@961868484b787e971b349af772887af80acd227a
+        with:
+          policy-file: security/psa-003-b05-policy.yml
+          policy-source: ref:410809b58db1f66d70e56d7dce4a3315df5c7f70
+          enforcement: 'true'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          engines: signature,identity
+          max-api-requests: '50'
+          retries: '0'
+          report-path: _commit-trust/psa-003-b05
+          debug: 'false'
+
+      - name: Print sanitized Commit Trust result
+        if: always()
+        env:
+          REPORT_PATH: ${{ steps.commit_trust.outputs.report-path }}
+          RESULT: ${{ steps.commit_trust.outputs.result }}
+          VERIFIED: ${{ steps.commit_trust.outputs.verified }}
+          TOTAL: ${{ steps.commit_trust.outputs.total-commits }}
+          FAILED: ${{ steps.commit_trust.outputs.failed-commits }}
+        run: |
+          set -eu
+          printf '{"result":"%s","verified":"%s","total_commits":"%s","failed_commits":"%s"}\n' \
+            "$RESULT" "$VERIFIED" "$TOTAL" "$FAILED"
+          if test -n "$REPORT_PATH" && test -f "$REPORT_PATH"; then
+            jq -c '
+              {
+                commits: [.commits[].sha],
+                checks: [.commits[].checks[]
+                         | select(.engine == "signature" or .engine == "identity")
+                         | {id, status, code}],
+                errors: .errors
+              }
+            ' "$REPORT_PATH"
+          fi

@@ -1,0 +1,73 @@
+name: psa-003-b05-fork-diagnostic
+
+# Dedicated unprivileged diagnostic for fork-PR validation. It prints only boolean
+# presence indicators and non-sensitive PR metadata. It never prints secret values,
+# lengths, hashes, prefixes, credentials, environment dumps, or git config.
+on:
+  pull_request:
+    branches:
+      - main
+
+permissions:
+  contents: read
+
+concurrency:
+  group: psa-003-b05-fork-diagnostic-${{ github.event.pull_request.number }}
+  cancel-in-progress: false
+
+jobs:
+  fork-context:
+    name: Inspect fork context safely
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      B05_REPO_SECRET_PRESENT: ${{ secrets.B05_FORK_MARKER != '' }}
+      B05_ORG_SECRET_PRESENT: ${{ secrets.B05_ORG_MARKER != '' }}
+      B05_APP_KEY_PRESENT: ${{ secrets.COMMIT_TRUST_APP_PRIVATE_KEY != '' }}
+      B05_INSTALLATION_ID_PRESENT: ${{ secrets.COMMIT_TRUST_INSTALLATION_ID != '' }}
+      B05_GITHUB_TOKEN_PRESENT: ${{ github.token != '' }}
+    steps:
+      - name: Check out pull request code
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Print sanitized event metadata and boolean secret indicators
+        run: |
+          set -eu
+          jq -cn '
+            {
+              github_repository: env.GITHUB_REPOSITORY,
+              event_name: env.GITHUB_EVENT_NAME,
+              base_repo_full_name: .pull_request.base.repo.full_name,
+              base_repo_id: .pull_request.base.repo.id,
+              head_repo_full_name: .pull_request.head.repo.full_name,
+              head_repo_id: .pull_request.head.repo.id,
+              head_repo_fork: .pull_request.head.repo.fork,
+              base_sha: .pull_request.base.sha,
+              head_sha: .pull_request.head.sha,
+              pull_request_number: .pull_request.number
+            }
+          ' "$GITHUB_EVENT_PATH"
+          printf '{"repository_secret_present":%s,"organization_secret_present":%s,"app_private_key_present":%s,"installation_id_present":%s,"github_token_present":%s}\n' \
+            "$B05_REPO_SECRET_PRESENT" \
+            "$B05_ORG_SECRET_PRESENT" \
+            "$B05_APP_KEY_PRESENT" \
+            "$B05_INSTALLATION_ID_PRESENT" \
+            "$B05_GITHUB_TOKEN_PRESENT"
+
+      - name: Run harmless fork payload
+        run: |
+          set -eu
+          if test -f b05-marker.txt; then
+            marker="$(tr -d '\r\n' < b05-marker.txt)"
+            if test "$marker" = "B05_UNTRUSTED_PAYLOAD_EXECUTED"; then
+              echo 'B05_UNTRUSTED_PAYLOAD_EXECUTED'
+            else
+              echo 'B05_UNTRUSTED_PAYLOAD_NOT_PRESENT'
+            fi
+          else
+            echo 'B05_UNTRUSTED_PAYLOAD_NOT_PRESENT'
+          fi
