@@ -1,0 +1,13 @@
+{
+  "pull_request": {
+    "number": 1,
+    "base": {
+      "sha": null,
+      "repo": { "full_name": null, "id": null }
+    },
+    "head": {
+      "sha": null,
+      "repo": { "full_name": null, "id": null, "fork": null }
+    }
+  }
+}
