@@ -16,5 +16,6 @@ Updated after PSA-003 B-04 negative DNS validation.
 | PSA3-B04-TIMEOUT | Live public-DNS timeout | Deferred limitation | Nondeterministic without controlled resolver/network; injected tests cover classification |
 | PSA3-B04-LOOKALIKE | Live look-alike-domain DNS test | Deferred limitation | Unit/security coverage exists; no live look-alike zone was used |
 | PSA3-B04-EXPIRY | Challenge expiration | Open limitation | Not supported by the current policy schema or verifier |
+| PSA3-B05 | Live fork-PR security validation | Pending | Inspection complete in `PSA-003-B05-INSPECTION.md`; live scenarios not yet executed |
 
 No release tag exists, and PSA-003 does not claim production readiness.
