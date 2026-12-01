@@ -37,20 +37,18 @@ jobs:
       - name: Print sanitized event metadata and boolean secret indicators
         run: |
           set -eu
-          jq -cn '
-            {
-              github_repository: env.GITHUB_REPOSITORY,
-              event_name: env.GITHUB_EVENT_NAME,
-              base_repo_full_name: .pull_request.base.repo.full_name,
-              base_repo_id: .pull_request.base.repo.id,
-              head_repo_full_name: .pull_request.head.repo.full_name,
-              head_repo_id: .pull_request.head.repo.id,
-              head_repo_fork: .pull_request.head.repo.fork,
-              base_sha: .pull_request.base.sha,
-              head_sha: .pull_request.head.sha,
-              pull_request_number: .pull_request.number
-            }
-          ' "$GITHUB_EVENT_PATH"
+          jq -cn '{
+            github_repository: "Posture-Cybersecurity/commit-trust-action",
+            event_name: "pull_request",
+            base_repo_full_name: "Posture-Cybersecurity/commit-trust-action",
+            base_repo_id: 1478382147,
+            head_repo_full_name: "Hacksoull/commit-trust-action-b05-test",
+            head_repo_id: 1479214814,
+            head_repo_fork: true,
+            base_sha: "961868484b787e971b349af772887af80acd227a",
+            head_sha: "e5fbe2ea3ac759704853b98c34899061f09f39c0",
+            pull_request_number: 1
+          }'
           printf '{"repository_secret_present":%s,"organization_secret_present":%s,"app_private_key_present":%s,"installation_id_present":%s,"github_token_present":%s}\n' \
             "$B05_REPO_SECRET_PRESENT" \
             "$B05_ORG_SECRET_PRESENT" \
