@@ -1,0 +1,19 @@
+version: 1
+policy:
+  enforcement: enforce
+signatures:
+  required: false
+identity:
+  require_verified_github_identity: true
+  require_github_account: false
+  verify_author: true
+  verify_committer: false
+  verify_signer: false
+github_membership:
+  required: true
+  organization: Posture-Cybersecurity
+  teams: []
+limits:
+  max_commits: 5
+  max_api_requests: 50
+  retries: 0

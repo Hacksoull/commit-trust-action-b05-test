@@ -1,0 +1,118 @@
+name: psa-003-b03-membership-states
+
+# Manual-only validation of organization membership states for the controlled
+# Hacksoull test identity. The same commit is evaluated before and after a
+# temporary organization invitation so only the GitHub membership state changes.
+on:
+  workflow_dispatch:
+    inputs:
+      expected_state:
+        description: 'Expected membership state: non_member or pending'
+        required: true
+        default: non_member
+        type: choice
+        options:
+          - non_member
+          - pending
+
+permissions:
+  contents: read
+
+concurrency:
+  group: psa-003-b03-membership-states
+  cancel-in-progress: false
+
+jobs:
+  validate-membership-state:
+    name: Validate membership state
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      # Controlled commit whose GitHub author/committer login is Hacksoull.
+      TARGET_COMMIT: 684743c597f8df223a84eff2f598da27b31767b5
+    steps:
+      - name: Check out trusted Commit Trust source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Run Commit Trust membership check
+        id: commit_trust
+        continue-on-error: true
+        uses: ./
+        with:
+          policy-file: security/psa-003-b03-policy.yml
+          policy-source: file
+          enforcement: 'true'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          github-app-id: ${{ secrets.COMMIT_TRUST_APP_ID }}
+          github-app-installation-id: ${{ secrets.COMMIT_TRUST_INSTALLATION_ID }}
+          github-app-private-key: ${{ secrets.COMMIT_TRUST_APP_PRIVATE_KEY }}
+          commit-shas: ${{ env.TARGET_COMMIT }}
+          engines: identity,membership
+          max-api-requests: '50'
+          api-timeout: '30000'
+          retries: '0'
+          report-path: _commit-trust/psa-003-b03
+          debug: 'true'
+
+      - name: Validate expected membership rejection
+        if: always()
+        env:
+          EXPECTED_STATE: ${{ inputs.expected_state }}
+          REPORT_PATH: ${{ steps.commit_trust.outputs.report-path }}
+          RESULT: ${{ steps.commit_trust.outputs.result }}
+          FAILED: ${{ steps.commit_trust.outputs.failed }}
+          VERIFIED: ${{ steps.commit_trust.outputs.verified }}
+        run: |
+          set -eu
+          case "$EXPECTED_STATE" in
+            non_member)
+              EXPECTED_CODE=NOT_A_MEMBER
+              EXPECTED_API_STATE=absent
+              ;;
+            pending)
+              EXPECTED_CODE=MEMBERSHIP_PENDING
+              EXPECTED_API_STATE=pending
+              ;;
+            *)
+              echo "Unsupported expected_state: $EXPECTED_STATE" >&2
+              exit 2
+              ;;
+          esac
+          test -n "$REPORT_PATH"
+          test -f "$REPORT_PATH"
+          test "$RESULT" = "failed"
+          test "$FAILED" = "true"
+          test "$VERIFIED" = "false"
+          jq -e --arg code "$EXPECTED_CODE" --arg state "$EXPECTED_API_STATE" '
+            .summary.result == "failed"
+            and (.errors | length == 0)
+            and (.commits | length == 1)
+            and ([.commits[].checks[]
+                  | select(.engine == "membership"
+                           and .status == "failed"
+                           and .code == $code
+                           and .detail.state == $state)] | length == 1)
+          ' "$REPORT_PATH" >/dev/null
+          jq -c '
+            {
+              result: .summary.result,
+              enforcement: .enforcement,
+              engines: .engines,
+              membership: [.commits[].checks[]
+                          | select(.engine == "membership")
+                          | {
+                              id, status, code,
+                              detail: {
+                                organization: .detail.organization,
+                                login: .detail.login,
+                                state: .detail.state,
+                                role: .detail.role
+                              }
+                            }],
+              errors: .errors
+            }
+          ' "$REPORT_PATH"
