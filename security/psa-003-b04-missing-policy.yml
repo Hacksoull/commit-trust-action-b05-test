@@ -1,0 +1,24 @@
+version: 1
+policy:
+  enforcement: enforce
+signatures:
+  required: false
+identity:
+  require_verified_github_identity: false
+  require_github_account: false
+  verify_author: false
+  verify_committer: false
+  verify_signer: false
+domain_verification:
+  required: true
+  method: dns_txt
+  allow_subdomains: false
+  required_domains:
+    - missing.b04-test.posture.technology
+  challenges:
+    missing.b04-test.posture.technology: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+limits:
+  max_commits: 5
+  max_api_requests: 50
+  dns_timeout_ms: 5000
+  retries: 0

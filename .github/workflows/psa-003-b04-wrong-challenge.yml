@@ -1,0 +1,93 @@
+name: psa-003-b04-wrong-challenge
+
+# Manual-only live DNS negative test. The published TXT record is unchanged;
+# only the expected challenge in the test policy is different.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: psa-003-b04-wrong-challenge
+  cancel-in-progress: false
+
+jobs:
+  validate-wrong-challenge:
+    name: Reject wrong DNS challenge
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      TARGET_COMMIT: cf608d3a1d579e5308b657a729c5dd40ba6797a2
+    steps:
+      - name: Check out trusted Commit Trust source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Run live DNS verification with a wrong expected challenge
+        id: commit_trust
+        continue-on-error: true
+        uses: ./
+        with:
+          policy-file: security/psa-003-b04-wrong-policy.yml
+          policy-source: file
+          enforcement: 'true'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          commit-shas: ${{ env.TARGET_COMMIT }}
+          engines: domain
+          dns-timeout: '5000'
+          max-api-requests: '50'
+          retries: '0'
+          report-path: _commit-trust/psa-003-b04-wrong
+          debug: 'false'
+
+      - name: Validate mismatch rejection
+        if: always()
+        env:
+          REPORT_PATH: ${{ steps.commit_trust.outputs.report-path }}
+          RESULT: ${{ steps.commit_trust.outputs.result }}
+          FAILED: ${{ steps.commit_trust.outputs.failed }}
+          VERIFIED: ${{ steps.commit_trust.outputs.verified }}
+        run: |
+          set -eu
+          test -n "$REPORT_PATH"
+          test -f "$REPORT_PATH"
+          test "$RESULT" = "failed"
+          test "$FAILED" = "true"
+          test "$VERIFIED" = "false"
+          jq -e '
+            .summary.result == "failed"
+            and (.errors | length == 0)
+            and (.commits | length == 1)
+            and ([.commits[].checks[]
+                  | select(.id == "domain.b04-test.posture.technology"
+                           and .status == "failed"
+                           and .code == "DNS_RECORD_MISMATCH"
+                           and .detail.recordName == "_commit-trust.b04-test.posture.technology")] | length == 1)
+            and ([.commits[].domains[]
+                  | select(.domain == "b04-test.posture.technology"
+                           and .status == "DNS_RECORD_MISMATCH"
+                           and .source == "dns"
+                           and .recordPresent == true
+                           and (.observedValues | length) >= 1)] | length == 1)
+          ' "$REPORT_PATH" >/dev/null
+          jq -c '
+            {
+              result: .summary.result,
+              enforcement: .enforcement,
+              engines: .engines,
+              domains: [.commits[].domains[]
+                       | {
+                           domain,
+                           status,
+                           recordName,
+                           recordPresent,
+                           source,
+                           observedCount: (.observedValues | length)
+                         }],
+              errors: .errors
+            }
+          ' "$REPORT_PATH"

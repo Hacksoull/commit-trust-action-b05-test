@@ -1,0 +1,91 @@
+name: psa-003-b04-multiple-records
+
+# Manual-only live DNS test. Requires a second, unrelated TXT value at the
+# existing B-04 record name while the valid Commit Trust challenge remains.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: psa-003-b04-multiple-records
+  cancel-in-progress: false
+
+jobs:
+  validate-multiple-records:
+    name: Verify exact challenge among multiple TXT records
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    env:
+      TARGET_COMMIT: cf608d3a1d579e5308b657a729c5dd40ba6797a2
+    steps:
+      - name: Check out trusted Commit Trust source
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          persist-credentials: false
+
+      - name: Run live DNS verification against multiple TXT records
+        id: commit_trust
+        uses: ./
+        with:
+          policy-file: security/psa-003-b04-policy.yml
+          policy-source: file
+          enforcement: 'true'
+          github-token: ${{ secrets.GITHUB_TOKEN }}
+          commit-shas: ${{ env.TARGET_COMMIT }}
+          engines: domain
+          dns-timeout: '5000'
+          max-api-requests: '50'
+          retries: '0'
+          report-path: _commit-trust/psa-003-b04-multiple
+          debug: 'false'
+
+      - name: Validate exact-match success
+        if: always()
+        env:
+          REPORT_PATH: ${{ steps.commit_trust.outputs.report-path }}
+          RESULT: ${{ steps.commit_trust.outputs.result }}
+          VERIFIED: ${{ steps.commit_trust.outputs.verified }}
+        run: |
+          set -eu
+          test -n "$REPORT_PATH"
+          test -f "$REPORT_PATH"
+          test "$RESULT" = "passed"
+          test "$VERIFIED" = "true"
+          jq -e '
+            .summary.result == "passed"
+            and (.errors | length == 0)
+            and (.commits | length == 1)
+            and ([.commits[].checks[]
+                  | select(.id == "domain.b04-test.posture.technology"
+                           and .status == "passed"
+                           and .code == "DOMAIN_VERIFIED"
+                           and .detail.recordName == "_commit-trust.b04-test.posture.technology")] | length == 1)
+            and ([.commits[].domains[]
+                  | select(.domain == "b04-test.posture.technology"
+                           and .status == "DOMAIN_VERIFIED"
+                           and .source == "dns"
+                           and .recordPresent == true
+                           and (.observedValues | length) >= 2)] | length == 1)
+          ' "$REPORT_PATH" >/dev/null
+          jq -c '
+            {
+              result: .summary.result,
+              enforcement: .enforcement,
+              engines: .engines,
+              domains: [.commits[].domains[]
+                       | {
+                           domain,
+                           status,
+                           recordName,
+                           recordPresent,
+                           source,
+                           expectedValueDigest,
+                           observedCount: (.observedValues | length)
+                         }],
+              errors: .errors
+            }
+          ' "$REPORT_PATH"

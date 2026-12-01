@@ -50,6 +50,25 @@ describe('DNS TXT domain verification', () => {
     assert.equal(servfail.status, 'DNS_LOOKUP_FAILED');
   });
 
+  it('classifies injected resolver failures without false success', async () => {
+    const cases: Array<[string, string]> = [
+      ['ETIMEOUT', 'VERIFICATION_UNAVAILABLE'],
+      ['EAI_AGAIN', 'VERIFICATION_UNAVAILABLE'],
+      ['ESERVFAIL', 'DNS_LOOKUP_FAILED'],
+      ['EBADRESP', 'DNS_LOOKUP_FAILED'],
+      ['ENODATA', 'DNS_RECORD_MISSING'],
+      ['ENOTFOUND', 'DNS_RECORD_MISSING'],
+      ['ENOTEMPTY', 'DNS_RECORD_MISSING'],
+    ];
+    for (const [code, expected] of cases) {
+      const error = Object.assign(new Error(`${code} injected failure`), { code });
+      const result = await verifier(memoryResolver({ '_commit-trust.acme.com': error })).verify('acme.com', []);
+      assert.equal(result.status, expected, code);
+      assert.equal(result.recordPresent, false, code);
+      assert.notEqual(result.status, 'DOMAIN_VERIFIED', code);
+    }
+  });
+
   it('fails configuration when no challenge is configured', async () => {
     const noChallenge = makeDomainPolicy({ 'example.org': token }, { identity: { allowed_domains: ['acme.com'] } });
     // Bypass the "required domain has a challenge" invariant by removing the challenge after normalisation.
